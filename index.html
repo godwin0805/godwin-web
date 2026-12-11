@@ -387,13 +387,16 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 .slot::after{bottom:-.06em;height:.05em}
 @media(max-width:560px){.hero h1{line-height:1.25}}
 
-/* Phones: native swipe carousel */
-.hs.swipe{height:auto!important}
-.hs.swipe .hs-sticky{position:static;height:auto;padding:88px 0 0;overflow:visible}
-.hs.swipe .deck{height:auto;display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;contain:none;border-radius:28px}
-.hs.swipe .deck::-webkit-scrollbar{display:none}
-.hs.swipe .deck .card{position:relative;inset:auto;flex:0 0 100%;min-height:280px;scroll-snap-align:start;scroll-snap-stop:always;transform:none!important;visibility:visible!important;will-change:auto;border-radius:28px}
-.no-motion .hs.swipe .hs-nav{display:flex}
+/* Scroll-linked sideways cards, run by the browser itself (no lag) */
+.hs.native{view-timeline-name:--hs;view-timeline-axis:block}
+.hs.native .track{display:flex;gap:16px;height:100%;will-change:transform;
+  animation:hsMove linear both;animation-timeline:--hs;animation-range:contain 0% contain 100%}
+.hs.native .deck .card{position:relative;inset:auto;flex:0 0 100%;height:100%;transform:none!important;visibility:visible!important;will-change:auto}
+@keyframes hsMove{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(var(--steps) * -1 * (100% + 16px)),0,0)}}
+[dir=rtl] .hs.native .track{animation-name:hsMoveRtl}
+@keyframes hsMoveRtl{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(var(--steps) * (100% + 16px)),0,0)}}
+.hs.native .hs-meter i{animation:hsMeter linear both;animation-timeline:--hs;animation-range:contain 0% contain 100%}
+@keyframes hsMeter{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 </style>
 </head>
 <body class="no-motion">
@@ -672,31 +675,10 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
   // Scroll-linked effects
   var bar = $('.progress'), sticky = $('#bar'), close = $('#close'), fills = $$('.fill');
   var touch = matchMedia('(hover:none), (pointer:coarse)').matches;
+  var nativeScroll = window.CSS && CSS.supports('animation-timeline: view()') && CSS.supports('view-timeline-name: --a') && !document.body.classList.contains('no-motion-pref');
   var decks = $$('[data-hs]').map(function(sec){
     var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec),
               prev: $('[data-prev]', sec), next: $('[data-next]', sec), cur: -1, p: -1, w: 0, top: 0, h: 0, lastT: '' };
-    if(touch){
-      // Phones: a native swipe carousel. The phone moves it itself, so it never lags behind the finger.
-      sec.classList.add('swipe');
-      var n = d.cards.length;
-      function idxNow(){ return Math.max(0, Math.min(n - 1, Math.round(Math.abs(d.deck.scrollLeft) / Math.max(1, d.deck.clientWidth)))); }
-      function sync(){
-        var p = Math.abs(d.deck.scrollLeft) / Math.max(1, d.deck.scrollWidth - d.deck.clientWidth);
-        d.meter.style.transform = 'scaleX(' + Math.min(1, p).toFixed(4) + ')';
-        var i = idxNow();
-        if(i !== d.cur){ d.cur = i; d.count.textContent = (i + 1) + ' / ' + n; d.prev.disabled = i === 0; d.next.disabled = i === n - 1; }
-      }
-      d.deck.addEventListener('scroll', sync, { passive: true });
-      function swipeTo(step){
-        var i = Math.max(0, Math.min(n - 1, idxNow() + step));
-        var rtl = document.documentElement.dir === 'rtl';
-        d.deck.scrollTo({ left: (rtl ? -1 : 1) * i * d.deck.clientWidth, behavior: 'smooth' });
-      }
-      d.prev.addEventListener('click', function(){ swipeTo(-1); });
-      d.next.addEventListener('click', function(){ swipeTo(1); });
-      d.swipe = true; sync();
-      return d;
-    }
     // svh keeps the height steady while the phone's address bar shows and hides
     sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'svh + 100svh)';
     // arrows jump the page to the previous or next card
@@ -707,6 +689,14 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
     }
     d.prev.addEventListener('click', function(){ go(-1); });
     d.next.addEventListener('click', function(){ go(1); });
+    if(nativeScroll){
+      // The browser moves the cards itself, in step with the scroll, so they never lag behind the finger
+      var track = document.createElement('div'); track.className = 'track';
+      track.style.setProperty('--steps', d.cards.length - 1);
+      d.cards.forEach(function(c){ track.appendChild(c); });
+      d.deck.appendChild(track);
+      sec.classList.add('native'); d.native = true;
+    }
     return d;
   });
   // measure once (and on resize) instead of every frame, so scrolling stays light
@@ -724,10 +714,15 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
     // on desktop a light easing smooths out mouse-wheel steps
     var dirSign = document.documentElement.dir === 'rtl' ? -1 : 1;
     decks.forEach(function(d){
-      if(d.swipe) return;
       var rel = y - d.top;
       if(rel < -vh * 1.2 || rel > d.h + vh * 0.2) return;
       var target = Math.max(0, Math.min(1, rel / Math.max(1, d.h - vh)));
+      if(d.native){                              // only the counter and arrows are updated here
+        var ni = Math.min(d.cards.length - 1, Math.round(target * (d.cards.length - 1)));
+        if(ni !== d.cur){ d.cur = ni; d.count.textContent = (ni + 1) + ' / ' + d.cards.length;
+          d.prev.disabled = ni === 0; d.next.disabled = ni === d.cards.length - 1; }
+        return;
+      }
       if(d.p < 0 || touch) d.p = target; else { d.p += (target - d.p) * 0.25; if(Math.abs(target - d.p) < 0.0005) d.p = target; }
       var pos = d.p * (d.cards.length - 1), key = pos.toFixed(4) + dirSign;
       if(key === d.lastT) return;               // nothing moved: skip all style writes
