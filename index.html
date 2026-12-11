@@ -355,6 +355,37 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 .deck .card.step .n{display:block;font-size:clamp(56px,8vw,96px);line-height:1;font-weight:500;letter-spacing:-.04em;color:var(--wa);margin-bottom:auto}
 .deck .card.step .k::before{display:none}
 .deck .card.step p{padding-left:0;padding-right:0}
+
+/* Arrows for the sideways sections */
+.hs-nav{display:flex;gap:10px;flex:none}
+.hs-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--text);
+  transition:background-color .3s var(--ease),border-color .3s var(--ease),color .3s var(--ease),transform .3s var(--ease),opacity .3s var(--ease)}
+.hs-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(hover:hover){.hs-btn:hover:not(:disabled){background:var(--wa);border-color:var(--wa);color:#fff;transform:scale(1.06)}}
+.hs-btn:active:not(:disabled){background:var(--wa);border-color:var(--wa);color:#fff}
+.hs-btn:active:not(:disabled){transform:scale(.94)}
+.hs-btn:disabled{opacity:.35;cursor:default}
+[dir=rtl] .hs-btn svg{transform:scaleX(-1)}
+.no-motion .hs-nav{display:none}
+
+/* Lighter painting for the moving cards */
+.deck{contain:layout paint}
+.deck .card{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+
+/* A few green accents */
+.progress{background:var(--wa)}
+.hs-meter i{background:var(--wa)}
+.slot::after{background:var(--wa)}
+.tick path{stroke:var(--wa)}
+.work a:hover .go{background:var(--wa);border-color:var(--wa);color:#fff}
+.gg{transition:background-color .4s var(--ease),transform .6s var(--ease)}
+.who:hover .gg{background:var(--wa)}
+::selection{background:var(--wa);color:#fff}
+
+/* Headline: more room between the two lines so the underline never crowds "in Dubai." */
+.hero h1{line-height:1.2}
+.slot::after{bottom:-.06em;height:.05em}
+@media(max-width:560px){.hero h1{line-height:1.25}}
 </style>
 </head>
 <body class="no-motion">
@@ -407,7 +438,7 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
         <article class="card"><span class="k" data-i="c4t">Instagram isn't enough</span><p data-i="c4d">Instagram is good for photos, but it doesn't show up properly when people search for shops near them.</p></article>
       </div>
     </div>
-    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div></div></div>
+    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div><div class="hs-nav"><button type="button" class="hs-btn" data-prev aria-label="Previous card"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button type="button" class="hs-btn" data-next aria-label="Next card"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div></div></div>
   </div>
 </section>
 
@@ -451,7 +482,7 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
         <article class="card step"><span class="n" aria-hidden="true">4</span><span class="k" data-i="s4t">Go live</span><p data-i="s4d">Your site goes live and is linked to your Google Maps listing.</p></article>
       </div>
     </div>
-    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div></div></div>
+    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div><div class="hs-nav"><button type="button" class="hs-btn" data-prev aria-label="Previous card"><svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button type="button" class="hs-btn" data-next aria-label="Next card"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div></div></div>
   </div>
 </section>
 
@@ -632,32 +663,52 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 
   // Scroll-linked effects
   var bar = $('.progress'), sticky = $('#bar'), close = $('#close'), fills = $$('.fill');
+  var touch = matchMedia('(hover:none), (pointer:coarse)').matches;
   var decks = $$('[data-hs]').map(function(sec){
-    var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec), cur: -1, p: 0 };
-    sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'vh + 100svh)';
+    var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec),
+              prev: $('[data-prev]', sec), next: $('[data-next]', sec), cur: -1, p: -1, w: 0, top: 0, h: 0, lastT: '' };
+    // svh keeps the height steady while the phone's address bar shows and hides
+    sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'svh + 100svh)';
+    // arrows jump the page to the previous or next card
+    function go(step){
+      var n = d.cards.length, i = Math.max(0, Math.min(n - 1, d.cur + step));
+      var y = d.top + (d.h - innerHeight) * (i / (n - 1)) + 1;
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
+    d.prev.addEventListener('click', function(){ go(-1); });
+    d.next.addEventListener('click', function(){ go(1); });
     return d;
   });
+  // measure once (and on resize) instead of every frame, so scrolling stays light
+  function measure(){ decks.forEach(function(d){ d.w = d.deck.offsetWidth + 16; d.top = d.sec.getBoundingClientRect().top + scrollY; d.h = d.sec.offsetHeight; }); }
+  measure(); addEventListener('resize', measure); addEventListener('load', measure);
+  // re-measure whenever the page height changes (language switch, fonts, images)
+  if('ResizeObserver' in window) new ResizeObserver(function(){ measure(); }).observe(document.body);
 
   function frame(){
     var y = scrollY, vh = innerHeight, docH = document.documentElement.scrollHeight - vh;
     bar.style.transform = 'scaleX(' + (docH > 0 ? y / docH : 0) + ')';
     sticky.classList.toggle('show', hero.getBoundingClientRect().bottom < 60);
 
-    // sideways sections: cards slide steadily with the scroll, eased so it stays smooth
+    // sideways sections: on phones the cards follow the finger directly (no easing delay);
+    // on desktop a light easing smooths out mouse-wheel steps
     var dirSign = document.documentElement.dir === 'rtl' ? -1 : 1;
     decks.forEach(function(d){
-      var hr = d.sec.getBoundingClientRect();
-      if(hr.bottom < -vh || hr.top > vh * 2) return;
-      var target = Math.max(0, Math.min(1, -hr.top / Math.max(1, hr.height - vh)));
-      d.p += (target - d.p) * 0.2; if(Math.abs(target - d.p) < 0.0004) d.p = target;
-      var pos = d.p * (d.cards.length - 1), w = (d.deck.offsetWidth + 16) * dirSign;
+      var rel = y - d.top;
+      if(rel < -vh * 1.2 || rel > d.h + vh * 0.2) return;
+      var target = Math.max(0, Math.min(1, rel / Math.max(1, d.h - vh)));
+      if(d.p < 0 || touch) d.p = target; else { d.p += (target - d.p) * 0.25; if(Math.abs(target - d.p) < 0.0005) d.p = target; }
+      var pos = d.p * (d.cards.length - 1), key = pos.toFixed(4) + dirSign;
+      if(key === d.lastT) return;               // nothing moved: skip all style writes
+      d.lastT = key;
       for(var ci = 0; ci < d.cards.length; ci++){
-        var dd = pos - ci;
-        d.cards[ci].style.transform = 'translate3d(' + (-dd * w).toFixed(1) + 'px,0,0)';
-        d.cards[ci].style.visibility = Math.abs(dd) >= 1 ? 'hidden' : 'visible';
+        var dd = pos - ci, vis = Math.abs(dd) < 1;
+        d.cards[ci].style.transform = vis ? 'translate3d(' + (-dd * d.w * dirSign).toFixed(1) + 'px,0,0)' : 'translate3d(' + (dd > 0 ? -1 : 1) * d.w * dirSign + 'px,0,0)';
+        d.cards[ci].style.visibility = vis ? 'visible' : 'hidden';
       }
       var idx = Math.min(d.cards.length - 1, Math.round(pos));
-      if(idx !== d.cur){ d.cur = idx; d.count.textContent = (idx + 1) + ' / ' + d.cards.length; }
+      if(idx !== d.cur){ d.cur = idx; d.count.textContent = (idx + 1) + ' / ' + d.cards.length;
+        d.prev.disabled = idx === 0; d.next.disabled = idx === d.cards.length - 1; }
       d.meter.style.transform = 'scaleX(' + d.p.toFixed(4) + ')';
     });
 
