@@ -386,6 +386,14 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 .hero h1{line-height:1.2}
 .slot::after{bottom:-.06em;height:.05em}
 @media(max-width:560px){.hero h1{line-height:1.25}}
+
+/* Phones: native swipe carousel */
+.hs.swipe{height:auto!important}
+.hs.swipe .hs-sticky{position:static;height:auto;padding:88px 0 0;overflow:visible}
+.hs.swipe .deck{height:auto;display:flex;gap:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scrollbar-width:none;contain:none;border-radius:28px}
+.hs.swipe .deck::-webkit-scrollbar{display:none}
+.hs.swipe .deck .card{position:relative;inset:auto;flex:0 0 100%;min-height:280px;scroll-snap-align:start;scroll-snap-stop:always;transform:none!important;visibility:visible!important;will-change:auto;border-radius:28px}
+.no-motion .hs.swipe .hs-nav{display:flex}
 </style>
 </head>
 <body class="no-motion">
@@ -667,6 +675,28 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
   var decks = $$('[data-hs]').map(function(sec){
     var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec),
               prev: $('[data-prev]', sec), next: $('[data-next]', sec), cur: -1, p: -1, w: 0, top: 0, h: 0, lastT: '' };
+    if(touch){
+      // Phones: a native swipe carousel. The phone moves it itself, so it never lags behind the finger.
+      sec.classList.add('swipe');
+      var n = d.cards.length;
+      function idxNow(){ return Math.max(0, Math.min(n - 1, Math.round(Math.abs(d.deck.scrollLeft) / Math.max(1, d.deck.clientWidth)))); }
+      function sync(){
+        var p = Math.abs(d.deck.scrollLeft) / Math.max(1, d.deck.scrollWidth - d.deck.clientWidth);
+        d.meter.style.transform = 'scaleX(' + Math.min(1, p).toFixed(4) + ')';
+        var i = idxNow();
+        if(i !== d.cur){ d.cur = i; d.count.textContent = (i + 1) + ' / ' + n; d.prev.disabled = i === 0; d.next.disabled = i === n - 1; }
+      }
+      d.deck.addEventListener('scroll', sync, { passive: true });
+      function swipeTo(step){
+        var i = Math.max(0, Math.min(n - 1, idxNow() + step));
+        var rtl = document.documentElement.dir === 'rtl';
+        d.deck.scrollTo({ left: (rtl ? -1 : 1) * i * d.deck.clientWidth, behavior: 'smooth' });
+      }
+      d.prev.addEventListener('click', function(){ swipeTo(-1); });
+      d.next.addEventListener('click', function(){ swipeTo(1); });
+      d.swipe = true; sync();
+      return d;
+    }
     // svh keeps the height steady while the phone's address bar shows and hides
     sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'svh + 100svh)';
     // arrows jump the page to the previous or next card
@@ -694,6 +724,7 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
     // on desktop a light easing smooths out mouse-wheel steps
     var dirSign = document.documentElement.dir === 'rtl' ? -1 : 1;
     decks.forEach(function(d){
+      if(d.swipe) return;
       var rel = y - d.top;
       if(rel < -vh * 1.2 || rel > d.h + vh * 0.2) return;
       var target = Math.max(0, Math.min(1, rel / Math.max(1, d.h - vh)));
