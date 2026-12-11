@@ -398,29 +398,14 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 .hs.native .hs-meter i{animation:hsMeter linear both;animation-timeline:--hs;animation-range:contain 0% contain 100%}
 @keyframes hsMeter{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
-/* Top bar: solid instead of blurred (blur behind a fixed bar is very heavy on iPhones while scrolling) */
-.bar{background:rgba(255,255,255,.97);backdrop-filter:none;-webkit-backdrop-filter:none}
-/* Browser-run scroll effects */
-.native-scroll{scroll-snap-type:y proximity}
-.hs .snap{position:absolute;left:0;width:1px;height:1px;scroll-snap-align:start;pointer-events:none}
-.native-scroll .progress{animation:pgGrow linear both;animation-timeline:scroll(root block)}
-@keyframes pgGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-.native-scroll .close{animation:closeGrow linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
-@keyframes closeGrow{from{transform:scale(.88)}to{transform:scale(1)}}
-/* Each card pauses, then slides to the next with an ease */
-.hs.native .track.holds{animation-name:hsHold}
-[dir=rtl] .hs.native .track.holds{animation-name:hsHoldRtl}
-@keyframes hsHold{
-  0%,8%{transform:translate3d(0,0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  25%,41.67%{transform:translate3d(calc(-1 * (100% + 16px)),0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  58.33%,75%{transform:translate3d(calc(-2 * (100% + 16px)),0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  92%,100%{transform:translate3d(calc(-3 * (100% + 16px)),0,0)}}
-@keyframes hsHoldRtl{
-  0%,8%{transform:translate3d(0,0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  25%,41.67%{transform:translate3d(calc(100% + 16px),0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  58.33%,75%{transform:translate3d(calc(2 * (100% + 16px)),0,0);animation-timing-function:cubic-bezier(.65,0,.35,1)}
-  92%,100%{transform:translate3d(calc(3 * (100% + 16px)),0,0)}}
-@media (prefers-reduced-motion:reduce){.native-scroll{scroll-snap-type:none}}
+/* Phones: cards slide on their own */
+.hs.auto{height:auto!important}
+.hs.auto .hs-sticky{position:static;height:auto;padding:88px 0 0;overflow:visible}
+.hs.auto .deck{touch-action:pan-y}
+.hs.auto .track{display:flex;gap:16px;height:100%;transition:transform .8s cubic-bezier(.65,0,.35,1);will-change:transform}
+.hs.auto .deck .card{position:relative;inset:auto;flex:0 0 100%;height:100%;transform:none!important;visibility:visible!important;will-change:auto}
+.hs.auto .hs-meter i{transition:transform .8s cubic-bezier(.65,0,.35,1)}
+.no-motion .hs.auto .hs-nav{display:flex}
 .close bdi{white-space:nowrap}
 </style>
 </head>
@@ -701,10 +686,42 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
   var bar = $('.progress'), sticky = $('#bar'), close = $('#close'), fills = $$('.fill');
   var touch = matchMedia('(hover:none), (pointer:coarse)').matches;
   var nativeScroll = window.CSS && CSS.supports('animation-timeline: view()') && CSS.supports('view-timeline-name: --a') && !document.body.classList.contains('no-motion-pref');
-  if(nativeScroll) document.documentElement.classList.add('native-scroll');
   var decks = $$('[data-hs]').map(function(sec){
     var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec),
               prev: $('[data-prev]', sec), next: $('[data-next]', sec), cur: -1, p: -1, w: 0, top: 0, h: 0, lastT: '' };
+    if(touch){
+      // Phones: the cards slide by themselves every few seconds; arrows and swipes also work.
+      // The page scrolls normally, so nothing fights the finger.
+      var n = d.cards.length, track = document.createElement('div'), timer = null, visible = false;
+      track.className = 'track';
+      d.cards.forEach(function(c){ track.appendChild(c); });
+      d.deck.appendChild(track);
+      sec.classList.add('auto'); d.auto = true;
+      function show(i){
+        d.cur = (i + n) % n;
+        var rtl = document.documentElement.dir === 'rtl';
+        track.style.transform = 'translate3d(calc(' + (rtl ? 1 : -1) * d.cur + ' * (100% + 16px)),0,0)';
+        d.count.textContent = (d.cur + 1) + ' / ' + n;
+        d.meter.style.transform = 'scaleX(' + ((d.cur + 1) / n).toFixed(4) + ')';
+      }
+      function restart(){ clearInterval(timer); if(visible) timer = setInterval(function(){ show(d.cur + 1); }, 4000); }
+      d.prev.addEventListener('click', function(){ show(d.cur - 1); restart(); });
+      d.next.addEventListener('click', function(){ show(d.cur + 1); restart(); });
+      var sx = 0, sy = 0;
+      d.deck.addEventListener('touchstart', function(e){ sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+      d.deck.addEventListener('touchend', function(e){
+        var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+        if(Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)){
+          var fwd = dx < 0; if(document.documentElement.dir === 'rtl') fwd = !fwd;
+          show(d.cur + (fwd ? 1 : -1)); restart();
+        }
+      }, { passive: true });
+      new IntersectionObserver(function(es){ visible = es[0].isIntersecting; restart(); }, { threshold: 0.5 }).observe(d.deck);
+      // keep the right direction after switching language
+      new MutationObserver(function(){ show(d.cur); }).observe(document.documentElement, { attributes: true, attributeFilter: ['dir'] });
+      show(0);
+      return d;
+    }
     // svh keeps the height steady while the phone's address bar shows and hides
     sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'svh + 100svh)';
     // arrows jump the page to the previous or next card
@@ -722,32 +739,25 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
       d.cards.forEach(function(c){ track.appendChild(c); });
       d.deck.appendChild(track);
       sec.classList.add('native'); d.native = true;
-      // snap points: when the finger lets go, the page settles on a whole card
-      for(var k = 0; k < d.cards.length; k++){
-        var mk = document.createElement('i'); mk.className = 'snap'; mk.setAttribute('aria-hidden', 'true');
-        mk.style.top = 'calc(' + (k / (d.cards.length - 1)).toFixed(4) + ' * (100% - 100svh))';
-        sec.appendChild(mk);
-      }
-      if(d.cards.length === 4) track.classList.add('holds');
     }
     return d;
   });
   // measure once (and on resize) instead of every frame, so scrolling stays light
-  function measure(){ decks.forEach(function(d){ d.w = d.deck.offsetWidth + 16; d.top = d.sec.getBoundingClientRect().top + scrollY; d.h = d.sec.offsetHeight; }); }
+  function measure(){ decks.forEach(function(d){ if(d.auto) return; d.w = d.deck.offsetWidth + 16; d.top = d.sec.getBoundingClientRect().top + scrollY; d.h = d.sec.offsetHeight; }); }
   measure(); addEventListener('resize', measure); addEventListener('load', measure);
   // re-measure whenever the page height changes (language switch, fonts, images)
   if('ResizeObserver' in window) new ResizeObserver(function(){ measure(); }).observe(document.body);
 
   function frame(){
-    var y = scrollY, vh = innerHeight;
-    var showBar = hero.getBoundingClientRect().bottom < 60;
-    if(showBar !== frame.bar){ frame.bar = showBar; sticky.classList.toggle('show', showBar); }
-    if(!nativeScroll){ var docH = document.documentElement.scrollHeight - vh; bar.style.transform = 'scaleX(' + (docH > 0 ? y / docH : 0) + ')'; }
+    var y = scrollY, vh = innerHeight, docH = document.documentElement.scrollHeight - vh;
+    bar.style.transform = 'scaleX(' + (docH > 0 ? y / docH : 0) + ')';
+    sticky.classList.toggle('show', hero.getBoundingClientRect().bottom < 60);
 
     // sideways sections: on phones the cards follow the finger directly (no easing delay);
     // on desktop a light easing smooths out mouse-wheel steps
     var dirSign = document.documentElement.dir === 'rtl' ? -1 : 1;
     decks.forEach(function(d){
+      if(d.auto) return;
       var rel = y - d.top;
       if(rel < -vh * 1.2 || rel > d.h + vh * 0.2) return;
       var target = Math.max(0, Math.min(1, rel / Math.max(1, d.h - vh)));
@@ -777,16 +787,13 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
       var r = p.getBoundingClientRect(); if(r.bottom < -50 || r.top > vh + 50) return;
       var t = (vh * 0.85 - r.top) / (vh * 0.45 + r.height * 0.3); t = Math.max(0, Math.min(1, t));
       var ws = p.children, k = Math.round(t * ws.length);
-      if(k === p.__k) return; p.__k = k;          // only touch the page when something changed
       for(var i = 0; i < ws.length; i++) ws[i].classList.toggle('on', i < k);
     });
 
     // closing panel grows to full size as it enters
-    if(!nativeScroll){
     var cr = close.getBoundingClientRect();
     var s = 1 - Math.max(0, Math.min(1, (cr.top - vh * 0.25) / (vh * 0.75))) * 0.12;
     close.style.setProperty('--s', s.toFixed(4));
-    }
 
     requestAnimationFrame(frame);
   }
