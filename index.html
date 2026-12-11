@@ -349,6 +349,12 @@ html[lang=ar] .ar{direction:ltr;text-align:right}
 
 html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 @media(max-width:480px){.bar .nm{display:none}}
+
+/* "How it works" cards */
+.deck .card.step{justify-content:flex-start;gap:0}
+.deck .card.step .n{display:block;font-size:clamp(56px,8vw,96px);line-height:1;font-weight:500;letter-spacing:-.04em;color:var(--wa);margin-bottom:auto}
+.deck .card.step .k::before{display:none}
+.deck .card.step p{padding-left:0;padding-right:0}
 </style>
 </head>
 <body class="no-motion">
@@ -390,18 +396,18 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
 </div>
 
 
-<section class="hs" id="hs">
+<section class="hs" id="hs" data-hs>
   <div class="hs-sticky">
     <div class="wide"><h2 class="hd hs-title" data-i="hWhy">Why your shop needs a website</h2></div>
     <div class="wide">
-      <div class="deck" id="deck">
+      <div class="deck" id="deck" data-deck>
         <article class="card"><span class="k" data-i="c1t">Customers check online first</span><p data-i="c1d">Before they walk in, people search Google. Without a website they only see your name and a map pin, not your products.</p></article>
         <article class="card"><span class="k" data-i="c2t">AI now recommends shops</span><p data-i="c2d">More people ask ChatGPT or Google's AI where to buy. These tools recommend shops they can read about online. No website, no recommendation.</p></article>
         <article class="card"><span class="k" data-i="c3t">Open after you close</span><p data-i="c3d">Your shop closes at night. Your website doesn't. Customers see your products any time and message you on WhatsApp.</p></article>
         <article class="card"><span class="k" data-i="c4t">Instagram isn't enough</span><p data-i="c4d">Instagram is good for photos, but it doesn't show up properly when people search for shops near them.</p></article>
       </div>
     </div>
-    <div class="wide"><div class="hs-foot"><span class="count" id="count" dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div></div></div>
+    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div></div></div>
   </div>
 </section>
 
@@ -432,14 +438,24 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
       <span class="d" data-i="w3">Business software for a UAE company. Demo on request</span></a></li>
   </ul>
 
-  <h2 class="hd" data-i="hHow">How it works</h2>
-  <ol class="steps" id="steps">
-    <span class="rail" aria-hidden="true"><i></i></span>
-    <li><span class="dot">1</span><b data-i="s1t">Send your shop name</b><span data-i="s1d">I look at your Google listing, photos and reviews.</span></li>
-    <li><span class="dot">2</span><b data-i="s2t">See a sample</b><span data-i="s2d">In 2 days I send you a sample of your website on WhatsApp.</span></li>
-    <li><span class="dot">3</span><b data-i="s3t">Tell me what to change</b><span data-i="s3d">Products, photos, colours. I update it until you're happy.</span></li>
-    <li><span class="dot">4</span><b data-i="s4t">Go live</b><span data-i="s4d">Your site goes live and is linked to your Google Maps listing.</span></li>
-  </ol>
+</div>
+
+<section class="hs" id="hs2" data-hs>
+  <div class="hs-sticky">
+    <div class="wide"><h2 class="hd hs-title" data-i="hHow">How it works</h2></div>
+    <div class="wide">
+      <div class="deck" data-deck>
+        <article class="card step"><span class="n" aria-hidden="true">1</span><span class="k" data-i="s1t">Send your shop name</span><p data-i="s1d">I look at your Google listing, photos and reviews.</p></article>
+        <article class="card step"><span class="n" aria-hidden="true">2</span><span class="k" data-i="s2t">See a sample</span><p data-i="s2d">In 2 days I send you a sample of your website on WhatsApp.</p></article>
+        <article class="card step"><span class="n" aria-hidden="true">3</span><span class="k" data-i="s3t">Tell me what to change</span><p data-i="s3d">Products, photos, colours. I update it until you're happy.</p></article>
+        <article class="card step"><span class="n" aria-hidden="true">4</span><span class="k" data-i="s4t">Go live</span><p data-i="s4d">Your site goes live and is linked to your Google Maps listing.</p></article>
+      </div>
+    </div>
+    <div class="wide"><div class="hs-foot"><span class="count" data-count dir="ltr">1 / 4</span><div class="hs-meter" aria-hidden="true"><i></i></div></div></div>
+  </div>
+</section>
+
+<div class="col">
 
   <h2 class="hd" data-i="hAbout">About me</h2>
   <div class="about">
@@ -615,30 +631,35 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
   $$('.hd .m, .up, .incl li, .work li, .portrait, .close .m').forEach(function(el){ if(!hero.contains(el)) io.observe(el); });
 
   // Scroll-linked effects
-  var bar = $('.progress'), sticky = $('#bar'), steps = $('#steps'), rail = $('.rail i', steps),
-      stepItems = $$('li', steps), close = $('#close'), fills = $$('.fill'),
-      hs = $('#hs'), hsMeter = $('.hs-meter i'), cards = $$('#deck .card'), countEl = $('#count'), curCard = -1, hsP = 0, deck = $('#deck');
-  hs.style.height = 'calc(' + ((cards.length - 1) * 55) + 'vh + 100svh)';
+  var bar = $('.progress'), sticky = $('#bar'), close = $('#close'), fills = $$('.fill');
+  var decks = $$('[data-hs]').map(function(sec){
+    var d = { sec: sec, deck: $('[data-deck]', sec), cards: $$('[data-deck] .card', sec), meter: $('.hs-meter i', sec), count: $('[data-count]', sec), cur: -1, p: 0 };
+    sec.style.height = 'calc(' + ((d.cards.length - 1) * 55) + 'vh + 100svh)';
+    return d;
+  });
 
   function frame(){
     var y = scrollY, vh = innerHeight, docH = document.documentElement.scrollHeight - vh;
     bar.style.transform = 'scaleX(' + (docH > 0 ? y / docH : 0) + ')';
     sticky.classList.toggle('show', hero.getBoundingClientRect().bottom < 60);
 
-    // cards slide steadily with the scroll, eased so it stays smooth
-    var hr = hs.getBoundingClientRect();
-    var target = Math.max(0, Math.min(1, -hr.top / Math.max(1, hr.height - vh)));
-    hsP += (target - hsP) * 0.2; if(Math.abs(target - hsP) < 0.0004) hsP = target;
-    var pos = hsP * (cards.length - 1);
-    var w = (deck.offsetWidth + 16) * (document.documentElement.dir === 'rtl' ? -1 : 1);
-    for(var ci = 0; ci < cards.length; ci++){
-      var dd = pos - ci;
-      cards[ci].style.transform = 'translate3d(' + (-dd * w).toFixed(1) + 'px,0,0)';
-      cards[ci].style.visibility = Math.abs(dd) >= 1 ? 'hidden' : 'visible';
-    }
-    var idx = Math.min(cards.length - 1, Math.round(pos));
-    if(idx !== curCard){ curCard = idx; countEl.textContent = (idx + 1) + ' / ' + cards.length; }
-    hsMeter.style.transform = 'scaleX(' + hsP.toFixed(4) + ')';
+    // sideways sections: cards slide steadily with the scroll, eased so it stays smooth
+    var dirSign = document.documentElement.dir === 'rtl' ? -1 : 1;
+    decks.forEach(function(d){
+      var hr = d.sec.getBoundingClientRect();
+      if(hr.bottom < -vh || hr.top > vh * 2) return;
+      var target = Math.max(0, Math.min(1, -hr.top / Math.max(1, hr.height - vh)));
+      d.p += (target - d.p) * 0.2; if(Math.abs(target - d.p) < 0.0004) d.p = target;
+      var pos = d.p * (d.cards.length - 1), w = (d.deck.offsetWidth + 16) * dirSign;
+      for(var ci = 0; ci < d.cards.length; ci++){
+        var dd = pos - ci;
+        d.cards[ci].style.transform = 'translate3d(' + (-dd * w).toFixed(1) + 'px,0,0)';
+        d.cards[ci].style.visibility = Math.abs(dd) >= 1 ? 'hidden' : 'visible';
+      }
+      var idx = Math.min(d.cards.length - 1, Math.round(pos));
+      if(idx !== d.cur){ d.cur = idx; d.count.textContent = (idx + 1) + ' / ' + d.cards.length; }
+      d.meter.style.transform = 'scaleX(' + d.p.toFixed(4) + ')';
+    });
 
     // words fill from grey to black as each paragraph passes
     fills.forEach(function(p){
@@ -647,19 +668,6 @@ html[lang=ar] .close .big{max-width:16ch;line-height:1.25}
       var ws = p.children, k = Math.round(t * ws.length);
       for(var i = 0; i < ws.length; i++) ws[i].classList.toggle('on', i < k);
     });
-
-    // steps rail fills and dots light up
-    var sr = steps.getBoundingClientRect();
-    var p = (vh * 0.6 - sr.top) / sr.height; p = Math.max(0, Math.min(1, p));
-    var horiz = innerWidth > 820;
-    if(horiz){
-      var q = Math.max(0, Math.min(1, (vh * 0.75 - sr.top) / (vh * 0.4)));
-      rail.style.transform = 'scaleX(' + q + ')';
-      stepItems.forEach(function(li, i){ li.classList.toggle('on', q >= i / (stepItems.length - 1) - 0.001 && q > 0); });
-    } else {
-      rail.style.transform = 'scaleY(' + p + ')';
-      stepItems.forEach(function(li){ li.classList.toggle('on', li.getBoundingClientRect().top < vh * 0.6); });
-    }
 
     // closing panel grows to full size as it enters
     var cr = close.getBoundingClientRect();
